@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corner Shop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2ee;--ink:#15251d;--mute:#5d6e64;--leaf:#1f6b4a;--leaf2:#17543a;--gold:#f4b02a;--chili:#b8372a;--paper:#fffdf6;--card:#fff;--line:#d5ded7;
+--sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--disp:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--sans)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{display:flex;align-items:center;gap:20px;padding:14px 24px;background:var(--leaf);color:#fff}
+header h1{font:700 22px/1 var(--disp);margin:0;letter-spacing:-.01em}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{background:none;border:0;color:#d7ebdf;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:500}
+nav button[aria-selected=true]{background:#fff;color:var(--leaf2)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+.hide{display:none!important}
+.btn{background:var(--leaf);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--leaf2)}.btn:disabled{opacity:.5;cursor:default}
+.btn.alt{background:#fff;color:var(--leaf2);border:1px solid var(--leaf)}
+.btn.warn{background:#fff;color:var(--chili);border:1px solid var(--chili)}
+.btn.sm{padding:5px 10px;font-size:14px}
+input{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#fff;min-width:0}
+/* sign in */
+#login{max-width:420px;margin:8vh auto;background:var(--card);padding:28px;border-radius:14px;border:1px solid var(--line)}
+#login h2{font:700 26px/1.15 var(--disp);margin:0 0 6px}
+#login p{color:var(--mute);margin:0 0 18px}
+#login label{display:block;font-weight:600;margin:12px 0 4px}
+#login input{width:100%}
+.err{color:var(--chili);font-weight:500;min-height:1.5em;margin:10px 0 0}
+/* shop */
+.shop{display:grid;grid-template-columns:1fr 330px;gap:22px;align-items:start}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;height:calc(100vh - 130px);min-height:480px}
+.log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:10px 14px;border-radius:14px;overflow-wrap:anywhere}
+.msg p{margin:0;white-space:pre-wrap}.msg p+*,.msg pre+*{margin-top:8px}
+.msg.bot{background:#f3f6f3;border:1px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--leaf);color:#fff;border-bottom-right-radius:4px;align-self:flex-end;white-space:pre-wrap}
+.msg.err{background:#fbe9e6;color:var(--chili);align-self:center;font-size:14px}
+.msg.typing{color:var(--mute);font-style:italic}
+.tbl{margin:0;font:13px/1.45 var(--mono);overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 12px}
+.chips button{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;cursor:pointer}
+.chips button:hover{border-color:var(--leaf);color:var(--leaf2)}
+.compose{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
+.compose input{flex:1}
+/* receipt: the memorable part */
+.slip{position:relative;background:var(--paper);padding:22px 20px 20px;margin-bottom:12px;filter:drop-shadow(0 2px 3px rgba(21,37,29,.18));border-top:6px solid var(--gold)}
+.slip::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px;background:radial-gradient(circle at 50% 0,var(--paper) 0 6px,transparent 6.5px) 0 0/14px 10px repeat-x}
+.slip h2{font:700 20px/1.1 var(--disp);margin:0 0 2px}
+.slip .sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+.row span:first-child{min-width:0;overflow-wrap:anywhere}
+.row.total{border:0;border-top:2px solid var(--ink);margin-top:8px;padding-top:10px;font:700 18px/1.2 var(--disp)}
+.empty{color:var(--mute);margin:0}
+.pay{margin-top:14px;padding:12px;background:#fff4d6;border-radius:8px;font-size:14px}
+.pay b{font-family:var(--mono);font-weight:600}
+.pay .btn{margin-top:10px;width:100%}
+.stage{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:#e3efe8;color:var(--leaf2);margin-bottom:12px}
+.stage.human{background:#fff4d6;color:#7a5200}
+.demo{font-size:13px;color:var(--mute)}
+/* owner */
+.owner section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+.owner h2{font:700 20px/1.2 var(--disp);margin:0 0 4px}
+.owner .hint{color:var(--mute);margin:0 0 12px;font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;color:var(--mute);padding:6px 10px;border-bottom:2px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td .btn+.btn{margin-left:6px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input{flex:1;min-width:180px}
+#say{position:sticky;top:0;z-index:2;margin:0 0 14px;padding:10px 14px;border-radius:8px;background:#e3efe8;font-weight:500}
+#say.bad{background:#fbe9e6;color:var(--chili)}
+@media(max-width:820px){.shop{grid-template-columns:1fr}.chat{height:70vh}header{padding:12px 16px;flex-wrap:wrap}main{padding:14px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Corner Shop</h1>
+  <nav id="tabs" class="hide" role="tablist">
+    <button role="tab" id="t-shop" aria-selected="true">Shop chat</button>
+    <button role="tab" id="t-owner" aria-selected="false">Owner desk</button>
+  </nav>
+</header>
+<main>
+  <p id="boot" class="demo">Connecting to the shop…</p>
+  <form id="login" class="hide">
+    <h2>Owner sign-in</h2>
+    <p>Only the shop owner needs this. Customers just chat.</p>
+    <label for="akey">Admin key</label>
+    <input id="akey" type="password" autocomplete="off">
+    <p class="err" id="lerr" role="alert"></p>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+
+  <div id="shop" class="shop hide">
+    <div class="chat">
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="chips" id="chips"></div>
+      <form class="compose" id="compose">
+        <input id="msg" maxlength="1000" placeholder="Type what you need, like 2 milk and 1 curd" autocomplete="off" aria-label="Message">
+        <button class="btn" id="sendbtn" type="submit">Send</button>
+      </form>
+    </div>
+    <aside>
+      <div class="slip" id="slip"></div>
+      <p class="demo" id="demo"></p>
+    </aside>
+  </div>
+
+  <div id="owner" class="owner hide">
+    <p id="say" class="hide" role="status"></p>
+    <section>
+      <h2>Restock requests</h2>
+      <p class="hint">Made when a customer asks for something we are short of. Approve orders it from the vendor.</p>
+      <div class="scroll" id="props"></div>
+    </section>
+    <section>
+      <h2>On order</h2>
+      <p class="hint">Approved this visit. Mark received when the delivery arrives to add the stock.</p>
+      <div class="scroll" id="ordered"></div>
+    </section>
+    <section>
+      <h2>Claims for a person</h2>
+      <p class="hint">Complaints the assistant did not settle on its own.</p>
+      <div class="scroll" id="claims"></div>
+    </section>
+    <section>
+      <h2>Unmet demand</h2>
+      <p class="hint">What customers asked for and we could not supply.</p>
+      <div class="scroll" id="unmet"></div>
+    </section>
+    <section>
+      <h2>Tools</h2>
+      <div class="tools"><input id="sid" placeholder="Session ID"><button class="btn alt" id="resume">Give chat back to the bot</button></div>
+      <div class="tools"><input id="oid" placeholder="Order ID"><button class="btn alt" id="deliv">Mark delivered</button></div>
+      <div class="tools"><input id="sec" type="password" placeholder="PAYMENT_WEBHOOK_SECRET (for demo payments)"><button class="btn alt" id="sweep">Run sweep now</button></div>
+    </section>
+  </div>
+</main>
+
+<script src="static/config.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ist=(t,full)=>{const d=new Date(t+"Z");return d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",...(full?{day:"2-digit",month:"short"}:{}),hour:"2-digit",minute:"2-digit",hour12:true})+" IST"};
+const rs=n=>"Rs "+(+n).toFixed(2).replace(/\.00$/,"").replace(/(\.\d)0$/,"$1");
+const BASE=((window.APP_CONFIG||{}).API_URL||"").replace(/\/$/,"");
+const S={tok:null,admin:"",secret:"",bill:null,lastOrder:null,ordered:[],
+  sid:"web-"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)};
+
+async function api(path,{method="GET",body,auth="tok"}={}){
+  const h={"Content-Type":"application/json"};
+  if(auth==="tok")h.Authorization="Bearer "+S.tok;
+  if(auth==="admin")h["X-Admin-Key"]=S.admin;
+  const r=await fetch(BASE+path,{method,headers:h,body:body?JSON.stringify(body):undefined});
+  let d=null;try{d=await r.json()}catch{}
+  if(!r.ok){const e=new Error((d&&(typeof d.detail==="string"?d.detail:d.error))||r.statusText);e.status=r.status;throw e}
+  return d;
+}
+
+/* ---------- sign in ---------- */
+async function guest(){
+  let id=null;try{id=localStorage.getItem("cs_guest")}catch{}
+  const d=await api("/auth/guest",{method:"POST",auth:"none",body:{customer_id:id}});
+  try{localStorage.setItem("cs_guest",d.customer_id)}catch{}
+  S.tok=d.token;
+}
+async function start(){
+  try{await guest()}catch(e){$("#boot").textContent=e.status===429?"Too many visits from this network. Try again in a minute.":e.status===404?"The server is running but has no guest sign-in. Update main.py and config.py, then restart.":e.status?`The shop server answered with an error (${e.status}): ${e.message}`:"Cannot reach the shop server. Is it running? Open this page from the server address, like http://localhost:8000. Detail: "+e.message;return}
+  $("#boot").classList.add("hide");hello();setInterval(poll,3000);
+  if(location.hash==="#owner")$("#login").classList.remove("hide");else $("#shop").classList.remove("hide");
+}
+$("#login").onsubmit=async ev=>{
+  ev.preventDefault();$("#lerr").textContent="";S.admin=$("#akey").value.trim();
+  try{await api("/admin/proposals",{auth:"admin"});$("#login").classList.add("hide");$("#tabs").classList.remove("hide");show("owner")}
+  catch(e){S.admin="";$("#lerr").textContent=e.status===401?"Admin key not accepted.":"Cannot reach the shop server: "+e.message}
+};
+async function chatCall(text){
+  const go=()=>api("/chat",{method:"POST",body:{session_id:S.sid,message:text}});
+  try{return await go()}catch(e){if(e.status!==401)throw e;await guest();return await go()}
+}
+function show(which){
+  for(const k of ["shop","owner"]){$("#"+k).classList.toggle("hide",k!==which);$("#t-"+k).setAttribute("aria-selected",k===which)}
+  if(which==="owner"){$("#sid").value=S.sid;if(S.lastOrder)$("#oid").value=S.lastOrder;$("#sec").value=S.secret;loadOwner()}
+}
+$("#t-shop").onclick=()=>show("shop");$("#t-owner").onclick=()=>show("owner");
+
+/* ---------- chat ---------- */
+const log=$("#log");
+function addMsg(kind,text){
+  const m=el("div","msg "+kind);
+  if(kind==="bot"){
+    let buf=[],tbl=false;
+    const flush=()=>{if(buf.length)m.append(el(tbl?"pre":"p",tbl?"tbl":"",buf.join("\n")));buf=[]};
+    for(const ln of text.split("\n")){const t=/ \| |^-+(\+-+)+$/.test(ln);if(t!==tbl){flush();tbl=t}buf.push(ln)}
+    flush();
+  }else m.textContent=text;
+  log.append(m);log.scrollTop=log.scrollHeight;return m;
+}
+function hello(){
+  addMsg("bot","Hi! Tell me what you need, like \"2 milk and 1 curd\". Say \"checkout\" when you are ready. If something was wrong with a delivery, tell me that too.");
+  renderSlip({cart:[],cart_total:0,bill:null,stage:"browsing"});
+  const c=$("#chips");
+  for(const t of ["2 mtr dosa batter","1 milk","show cart","checkout with upi","The curd I got was sour"]){
+    const b=el("button","",t);b.type="button";b.onclick=()=>send(t);c.append(b)}
+}
+async function send(text){
+  text=(text||"").trim();if(!text)return;
+  addMsg("me",text);$("#msg").value="";$("#sendbtn").disabled=true;
+  const wait=addMsg("typing","Checking…");wait.className="msg bot typing";
+  try{
+    const r=await chatCall(text);
+    wait.remove();addMsg("bot",r.text);renderSlip(r);
+  }catch(e){
+    wait.remove();
+    addMsg("err",e.status===401?"Your sign-in expired. Reload the page and sign in again."
+      :e.status===429?"Too many messages. Wait a minute, then try again."
+      :"Could not reach the shop: "+e.message);
+  }
+  $("#sendbtn").disabled=false;$("#msg").focus();
+}
+$("#compose").onsubmit=ev=>{ev.preventDefault();send($("#msg").value)};
+async function poll(){
+  if(!S.tok)return;
+  try{
+    const d=await api(`/sessions/${S.sid}/outbox`);
+    for(const t of d.messages){
+      addMsg("bot",t);
+      if(/^Payment of .* received/.test(t)){S.bill=null;renderSlip({cart:[],cart_total:0,bill:null,stage:"browsing"},true)}
+    }
+  }catch{}
+}
+
+/* ---------- receipt ---------- */
+function renderSlip(r,paid){
+  const s=$("#slip");s.replaceChildren();
+  S.bill=r.bill||null;
+  s.append(el("h2","","Your bill slip"));
+  s.append(el("p","sub","Corner Shop, Bengaluru"));
+  const label=r.stage==="awaiting_payment"?"Waiting for payment":r.stage==="human"?"With our team":"Shopping";
+  s.append(el("span","stage"+(r.stage==="human"?" human":""),label));
+  if(!r.cart.length){s.append(el("p","empty",paid?"Paid. Thank you! Your order is confirmed.":"Your cart is empty. Add something in the chat."))}
+  for(const c of r.cart){
+    const row=el("div","row");
+    row.append(el("span","",`${c.qty} × ${c.brand} ${c.name} ${c.size}`),el("span","",rs(c.qty*c.price)));
+    s.append(row);
+  }
+  if(r.cart.length){const t=el("div","row total");t.append(el("span","","Total"),el("span","",rs(r.cart_total)));s.append(t)}
+  if(r.bill){
+    const p=el("div","pay");
+    const until=r.bill.pay_before?` Pay before ${ist(r.bill.pay_before)}.`:"";
+    p.append(document.createTextNode(`Pay ${rs(r.bill.total)} by ${r.bill.method.toUpperCase()}. Reference `),el("b","",r.bill.payment_ref),document.createTextNode("."+until));
+    if(S.admin){const b=el("button","btn","Pay now (demo)");b.onclick=payDemo;p.append(b)}
+    s.append(p);
+  }
+  const d=$("#demo");d.replaceChildren();
+  if(S.lastOrder){
+    d.append(document.createTextNode("Order paid. "));
+    const b=el("button","btn alt sm","Mark delivered");b.onclick=async()=>{
+      try{await api(`/admin/orders/${S.lastOrder}/delivered`,{method:"POST",auth:"admin"});
+        d.textContent="Delivered. Now tell the chat what was wrong, like \"the curd was sour\".";S.lastOrder=null}
+      catch(e){d.textContent="Could not mark delivered: "+e.message}};
+    d.append(b);
+  }
+}
+const enc=s=>new TextEncoder().encode(s);
+async function payDemo(){
+  if(!S.secret)S.secret=$("#sec").value||prompt("Paste PAYMENT_WEBHOOK_SECRET from .env")||"";
+  if(!S.secret||!S.bill)return;
+  const raw=JSON.stringify({order_id:S.bill.order_id,payment_ref:S.bill.payment_ref,amount:S.bill.total,event:"paid"});
+  const k=await crypto.subtle.importKey("raw",enc(S.secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const sig=[...new Uint8Array(await crypto.subtle.sign("HMAC",k,enc(raw)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const id=S.bill.order_id;
+  const r=await fetch(BASE+"/webhooks/payment",{method:"POST",headers:{"Content-Type":"application/json","X-Signature":sig},body:raw});
+  if(r.ok){S.lastOrder=id;poll()}
+  else{S.secret="";addMsg("err",r.status===401?"Payment secret was wrong. Try Pay now again.":"Payment did not go through.")}
+}
+
+/* ---------- owner desk ---------- */
+function say(t,bad){const s=$("#say");s.textContent=t;s.className=bad?"bad":"";s.classList.remove("hide")}
+function table(host,cols,rows,empty){
+  host=$(host);host.replaceChildren();
+  if(!rows.length){host.append(el("p","empty",empty));return}
+  const t=el("table"),h=el("tr");for(const c of cols)h.append(el("th","",c));t.append(h);
+  for(const r of rows){const tr=el("tr");for(const c of r){const td=el("td");td.append(c instanceof Node?c:document.createTextNode(c??"-"));tr.append(td)}t.append(tr)}
+  host.append(t);
+}
+function btn(text,cls,fn){const b=el("button","btn sm "+cls,text);b.onclick=fn;return b}
+const verdict=v=>!v?"-":v.genuine?"genuine":v.fraud?"fraud":"unsure";
+async function act(fn,okText){try{const r=await fn();if(r&&r.ok===false)say(r.reason||"Not done",true);else say(okText);return r}catch(e){say(e.message,true)}}
+async function loadOwner(){
+  try{
+    const [p,u,c]=await Promise.all(["proposals","unmet-demand","claims"].map(x=>api("/admin/"+x,{auth:"admin"})));
+    table("#props",["Item","Vendor","Qty","Cost each",""],p.map(x=>[x.sku,x.vendor_id,x.qty,rs(x.unit_cost),
+      (()=>{const d=el("div");d.append(
+        btn("Approve","",async()=>{const r=await act(()=>api(`/admin/proposals/${x.id}/approve`,{method:"POST",auth:"admin",body:{}}),`Approved ${x.sku}`);
+          if(r&&r.ok){S.ordered.push({id:x.id,sku:x.sku,qty:x.qty});loadOwner()}}),
+        btn("Reject","warn",async()=>{await act(()=>api(`/admin/proposals/${x.id}/reject`,{method:"POST",auth:"admin"}),`Rejected ${x.sku}`);loadOwner()}));return d})()]),
+      "No restock requests. When a customer asks for something we are short of, it appears here.");
+    table("#ordered",["Item","Qty",""],S.ordered.map(x=>[x.sku,x.qty,
+      btn("Mark received","alt",async()=>{const r=await act(()=>api(`/admin/proposals/${x.id}/receive`,{method:"POST",auth:"admin"}),`Received ${x.sku}. Stock added.`);
+        if(r&&r.ok){S.ordered=S.ordered.filter(o=>o!==x);loadOwner()}})]),
+      "Nothing on order from this visit.");
+    table("#claims",["Customer","Complaint","Assistant's read","Order"],c.map(x=>[x.customer_id,x.complaint,`${verdict(x.verdict)}: ${x.reason||"no reason given"}`,x.order_id]),
+      "No open claims.");
+    table("#unmet",["Item","Times asked","Units short","Last asked"],u.map(x=>[x.sku,x.times,x.units_short,x.last_asked?ist(x.last_asked,true):"-"]),
+      "No unmet demand yet.");
+  }catch(e){say(e.status===401?"Admin key not accepted. Sign in again.":e.message,true)}
+}
+$("#resume").onclick=()=>act(async()=>{const r=await api(`/admin/sessions/${$("#sid").value.trim()}/resume`,{method:"POST",auth:"admin"});return r.ok?r:{ok:false,reason:"That session is not waiting for a person."}},"Chat is back with the assistant.");
+$("#deliv").onclick=()=>act(()=>api(`/admin/orders/${$("#oid").value.trim()}/delivered`,{method:"POST",auth:"admin"}),"Marked delivered.");
+$("#sweep").onclick=async()=>{const r=await act(()=>api("/admin/sweep",{method:"POST",auth:"admin"}),"Sweep done.");if(r&&r.ok!==false)say(`Sweep done. ${r.holds_released} units released, ${r.refunds_retried} refunds retried.`)};
+$("#sec").oninput=e=>S.secret=e.target.value;
+start();
+</script>
+</body>
+</html>
