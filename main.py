@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -19,11 +19,12 @@ import inventory_agent
 import order_agent
 import payment_agent
 import post_delivery_agent
+import ocr_agent
 import supervisor
-from config import ADMIN_API_KEY, CORS_ORIGINS, GUEST_LOGIN, JWT_SECRET, JWT_TTL_S, LANGSMITH_TRACING, MODEL_SUPERVISOR, PAYMENT_WEBHOOK_SECRET, REDIS_URL, SWEEP_INTERVAL_S
+from config import ADMIN_API_KEY, GUEST_LOGIN, JWT_SECRET, JWT_TTL_S, LANGSMITH_TRACING, MODEL_SUPERVISOR, PAYMENT_WEBHOOK_SECRET, REDIS_URL, SWEEP_INTERVAL_S
 from logger import get_logger, new_request_id, request_id_var
 from models import DB_URL, init_db, mask_url
-from schemas import Reply
+from schemas import Reply, Line
 
 log = logging.getLogger("api")
 
@@ -81,8 +82,7 @@ class RequestLogMiddleware:
 
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(RequestLogMiddleware)
-if CORS_ORIGINS:                                            # only needed when the web page is hosted on another domain
-    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type", "X-Admin-Key"])
+
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
 
@@ -129,6 +129,39 @@ class ChatIn(BaseModel):
 @app.post("/chat", response_model=Reply)
 async def chat(body: ChatIn, customer_id: str = Depends(rate_limited)):
     return await supervisor.chat(body.session_id, customer_id, body.message)
+
+@app.post("/ocr/scan")
+async def ocr_scan(file: UploadFile = File(...), customer_id: str = Depends(rate_limited)):
+    allowed = {"image/jpeg", "image/png", "image/webp"}
+    if file.content_type not in allowed:
+        raise HTTPException(415, "Upload a JPG, PNG or WEBP image")
+    content = await file.read(8 * 1024 * 1024 + 1)
+    if not content:
+        raise HTTPException(400, "The uploaded image is empty")
+    if len(content) > 8 * 1024 * 1024:
+        raise HTTPException(413, "Image must be 8 MB or smaller")
+    try:
+        return await ocr_agent.scan_and_match(content, file.content_type)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Exception as exc:
+        log.exception("OCR scan failed")
+        raise HTTPException(503, "Could not read this list. Try a clearer, well-lit photo.") from exc
+
+class OCRAddIn(BaseModel):
+    session_id: str = Field(min_length=8, max_length=64)
+    items: list[Line] = Field(min_length=1, max_length=50)
+
+@app.post("/ocr/add", response_model=Reply)
+async def ocr_add(body: OCRAddIn, customer_id: str = Depends(rate_limited)):
+    try:
+        return await supervisor.add_catalog_items(body.session_id, customer_id, body.items)
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
 
 @app.get("/sessions/{session_id}/outbox")
 async def outbox(session_id: str, customer_id: str = Depends(current_customer)):

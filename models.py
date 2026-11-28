@@ -117,8 +117,8 @@ class Refund(Base):
     amount: Mapped[float]
     method: Mapped[str]
     reason: Mapped[str]
-    approved_by: Mapped[str] = mapped_column(default="system")   # post_delivery | human | system
-    status: Mapped[str] = mapped_column(default="pending")       # pending | done | failed
+    approved_by: Mapped[str] = mapped_column(default="system")
+    status: Mapped[str] = mapped_column(default="pending")
     gateway_ref: Mapped[str | None]
     idempotency_key: Mapped[str | None] = mapped_column(unique=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -138,11 +138,11 @@ class Claim(Base):
     customer_id: Mapped[str] = mapped_column(index=True)
     idempotency_key: Mapped[str] = mapped_column(unique=True)
     complaint: Mapped[str]
-    auto_judged: Mapped[bool] = mapped_column(default=False)    # only ONE claim per order gets the AI judge
-    status: Mapped[str] = mapped_column(default="decided")      # judging | decided
+    auto_judged: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(default="decided")
     issue: Mapped[str | None]
-    verdict: Mapped[str | None]                                 # genuine | fraud | unsure
-    route: Mapped[str | None]                                   # refund | human
+    verdict: Mapped[str | None]
+    route: Mapped[str | None]
     confidence: Mapped[float | None]
     reason: Mapped[str | None]
     refund_amount: Mapped[float] = mapped_column(default=0.0)

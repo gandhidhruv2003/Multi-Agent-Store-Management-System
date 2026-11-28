@@ -19,3 +19,4 @@ def build_database() -> None:
 if __name__ == "__main__":
     build_database()
     os.execvp(sys.executable, [sys.executable, "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", os.getenv("PORT", "8000"), "--proxy-headers", "--forwarded-allow-ips", "*"])
+    

@@ -1,22 +1,17 @@
-"""Build sample shop database. Run: python seed_db.py   (add --reset --yes to wipe and rebuild)
-Uses DATABASE_URL from config. Prices and stock are sample data."""
 import asyncio
 import sys
 from datetime import datetime, timedelta, timezone
-
 from sqlalchemy import func, select, text
-
 import models
 from logger import get_logger
 from models import Order, OrderItem, Product, Session, Vendor, VendorProduct
 
-# sku, name, brand, size, price(INR), stock, reorder_qty
 log = get_logger(__name__)
 
 PRODUCTS = [
-    ("DOSA-MTR-500", "dosa batter", "MTR", "500g", 85, 1, 10),   # only 1 left: partial-stock case
+    ("DOSA-MTR-500", "dosa batter", "MTR", "500g", 85, 1, 10),
     ("DOSA-IDS-1KG", "dosa batter", "iD", "1kg", 120, 12, 10),
-    ("DOSA-NAN-500", "dosa batter", "Nandini", "500g", 70, 0, 10),  # out of stock case
+    ("DOSA-NAN-500", "dosa batter", "Nandini", "500g", 70, 0, 10),
     ("IDLI-IDS-1KG", "idli batter", "iD", "1kg", 115, 8, 10),
     ("MILK-NAN-500", "milk", "Nandini", "500ml", 27, 40, 30),
     ("MILK-NAN-1L", "milk", "Nandini", "1l", 54, 25, 20),
@@ -31,7 +26,7 @@ PRODUCTS = [
     ("DAL-TUR-1KG", "toor dal", "Tata Sampann", "1kg", 180, 11, 10),
     ("SUGAR-LOC-1KG", "sugar", "Local", "1kg", 48, 30, 20),
     ("SALT-TAT-1KG", "salt", "Tata", "1kg", 28, 22, 10),
-    ("TEA-RED-250", "tea", "Red Label", "250g", 140, 0, 10),       # out of stock case
+    ("TEA-RED-250", "tea", "Red Label", "250g", 140, 0, 10),
     ("COFFEE-BRU-200", "coffee", "Bru", "200g", 365, 3, 5),
     ("TOMATO-LOC-1KG", "tomato", "Local", "1kg", 40, 18, 15),
     ("ONION-LOC-1KG", "onion", "Local", "1kg", 45, 25, 20),
@@ -41,15 +36,13 @@ PRODUCTS = [
 # vendor_id, name, cost as share of shop price
 VENDORS = [
     ("V1", "Sri Ganesh Traders", 0.78),
-    ("V2", "Metro Wholesale", 0.74),         # usually cheapest
+    ("V2", "Metro Wholesale", 0.74),
     ("V3", "Fresh Basket Distributors", 0.80),
 ]
-V2_OUT_OF_STOCK = {"DOSA-MTR-500", "GHEE-NAN-500"}  # cheapest vendor has none: tests fallback
-
+V2_OUT_OF_STOCK = {"DOSA-MTR-500", "GHEE-NAN-500"}
 
 def _ago(hours: int) -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=hours)
-
 
 async def seed(reset: bool = False) -> bool:
     async with models.engine.begin() as conn:
@@ -57,7 +50,7 @@ async def seed(reset: bool = False) -> bool:
             await conn.run_sync(models.Base.metadata.drop_all)
         await conn.run_sync(models.Base.metadata.create_all)
     async with Session() as s:
-        if not models.IS_SQLITE:                     # two workers seeding at once: second waits, then sees data
+        if not models.IS_SQLITE:
             await s.execute(text("select pg_advisory_xact_lock(727202)"))
         if (await s.execute(select(func.count()).select_from(Product))).scalar():
             return False  # already seeded
@@ -69,14 +62,11 @@ async def seed(reset: bool = False) -> bool:
         for sku, _n, _b, _sz, price, _st, rq in PRODUCTS:
             for vid, _vn, share in VENDORS:
                 out = vid == "V2" and sku in V2_OUT_OF_STOCK
-                s.add(VendorProduct(vendor_id=vid, sku=sku, unit_cost=round(price * share, 2),
-                                    stock=0 if out else rq * 5))
+                s.add(VendorProduct(vendor_id=vid, sku=sku, unit_cost=round(price * share, 2), stock=0 if out else rq * 5))
         # two past paid orders (for post-delivery / refund tests later)
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        o1 = Order(customer_id="cust_001", total=209, method="upi", status="paid", payment_ref="UPI-0001",
-                   delivered_at=now - timedelta(hours=2))        # inside claim window
-        o2 = Order(customer_id="cust_002", total=338, method="card", status="paid", payment_ref="CARD-0001",
-                   delivered_at=now - timedelta(hours=72))       # outside claim window
+        o1 = Order(customer_id="cust_001", total=209, method="upi", status="paid", payment_ref="UPI-0001", delivered_at=now - timedelta(hours=2))
+        o2 = Order(customer_id="cust_002", total=338, method="card", status="paid", payment_ref="CARD-0001", delivered_at=now - timedelta(hours=72))
         s.add_all([o1, o2])
         await s.flush()
         s.add_all([
@@ -91,7 +81,6 @@ async def seed(reset: bool = False) -> bool:
     log.info("demo data seeded: %d products, %d vendors", len(PRODUCTS), len(VENDORS))
     return True
 
-
 async def _main():
     reset = "--reset" in sys.argv
     print(f"database: {models.mask_url(models.DB_URL)}")
@@ -102,7 +91,6 @@ async def _main():
     done = await seed(reset=reset)
     print("seeded" if done else "already has data (use --reset to rebuild)")
     await models.engine.dispose()
-
 
 if __name__ == "__main__":
     asyncio.run(_main())

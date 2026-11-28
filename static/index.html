@@ -49,6 +49,8 @@ input{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background
 .chips button:hover{border-color:var(--leaf);color:var(--leaf2)}
 .compose{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
 .compose input{flex:1}
+.ocr-tools{padding:10px 18px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ocr-tools input{max-width:100%;flex:1}.ocr-results{padding:0 18px 14px;max-height:240px;overflow:auto}.ocr-item{display:grid;grid-template-columns:auto minmax(100px,1fr) 90px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.ocr-item select,.ocr-item input{width:100%;padding:6px}.ocr-note{font-size:13px;color:var(--mute);margin:6px 0}
 /* receipt: the memorable part */
 .slip{position:relative;background:var(--paper);padding:22px 20px 20px;margin-bottom:12px;filter:drop-shadow(0 2px 3px rgba(21,37,29,.18));border-top:6px solid var(--gold)}
 .slip::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px;background:radial-gradient(circle at 50% 0,var(--paper) 0 6px,transparent 6.5px) 0 0/14px 10px repeat-x}
@@ -104,6 +106,11 @@ td .btn+.btn{margin-left:6px}
     <div class="chat">
       <div class="log" id="log" aria-live="polite"></div>
       <div class="chips" id="chips"></div>
+      <div class="ocr-tools">
+        <input id="list-image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload handwritten shopping list">
+        <button class="btn alt" id="scan-list" type="button">Read handwritten list</button>
+      </div>
+      <div id="ocr-results" class="ocr-results" aria-live="polite"></div>
       <form class="compose" id="compose">
         <input id="msg" maxlength="1000" placeholder="Type what you need, like 2 milk and 1 curd" autocomplete="off" aria-label="Message">
         <button class="btn" id="sendbtn" type="submit">Send</button>
@@ -212,6 +219,47 @@ function hello(){
   for(const t of ["2 mtr dosa batter","1 milk","show cart","checkout with upi","The curd I got was sour"]){
     const b=el("button","",t);b.type="button";b.onclick=()=>send(t);c.append(b)}
 }
+async function scanHandwrittenList(){
+  const file=$("#list-image").files[0];
+  if(!file){addMsg("err","Choose a photo of your handwritten list first.");return}
+  if(file.size>8*1024*1024){addMsg("err","Image must be 8 MB or smaller.");return}
+  const button=$("#scan-list"), host=$("#ocr-results");
+  button.disabled=true;button.textContent="Reading…";host.replaceChildren();
+  try{
+    if(!S.tok)await guest();
+    const form=new FormData();form.append("file",file);
+    const response=await fetch(BASE+"/ocr/scan",{method:"POST",headers:{Authorization:"Bearer "+S.tok},body:form});
+    let data={};try{data=await response.json()}catch{}
+    if(!response.ok)throw new Error(data.detail||response.statusText);
+    if(!data.items.length){host.append(el("p","ocr-note","No clear grocery items found. Try a sharper, well-lit photo."));return}
+    host.append(el("p","ocr-note","Review the detected items, choose the exact product/size and quantity, then add only the items you want."));
+    const rows=[];
+    for(const item of data.items){
+      const row=el("div","ocr-item");
+      const check=document.createElement("input");check.type="checkbox";check.checked=item.status!=="not_found";check.disabled=item.status==="not_found";check.setAttribute("aria-label","Select "+item.text);
+      const details=el("div");details.append(el("div","",item.text));
+      const options=document.createElement("select");options.setAttribute("aria-label","Product choice for "+item.text);
+      for(const v of item.options){const op=document.createElement("option");op.value=v.sku;op.textContent=`${v.brand} ${v.name} ${v.size} — ${rs(v.price)} (${v.stock} in stock)`;options.append(op)}
+      if(!item.options.length){const op=document.createElement("option");op.textContent="Not found in shop catalogue";options.append(op);options.disabled=true}
+      details.append(options);
+      const qty=document.createElement("input");qty.type="number";qty.min="1";qty.max="50";qty.value=item.qty;qty.setAttribute("aria-label","Quantity for "+item.text);qty.disabled=!item.options.length;
+      row.append(check,details,qty);host.append(row);
+      rows.push({check,options,qty,item});
+    }
+    const add=el("button","btn","Add selected items to cart");add.type="button";
+    add.onclick=async()=>{
+      const selected=rows.filter(x=>x.check.checked&&x.item.options.length).map(x=>({sku:x.options.value,qty:Math.max(1,Math.min(50,Number(x.qty.value)||1))}));
+      if(!selected.length){addMsg("err","Select at least one recognised item.");return}
+      add.disabled=true;
+      try{const result=await api("/ocr/add",{method:"POST",body:{session_id:S.sid,items:selected}});addMsg("bot",result.text);renderSlip(result);host.replaceChildren()}
+      catch(e){addMsg("err",e.message)}finally{add.disabled=false}
+    };
+    host.append(add);
+  }catch(e){host.append(el("p","ocr-note", "Could not read the image: "+e.message))}
+  finally{button.disabled=false;button.textContent="Read handwritten list"}
+}
+$("#scan-list").onclick=scanHandwrittenList;
+
 async function send(text){
   text=(text||"").trim();if(!text)return;
   addMsg("me",text);$("#msg").value="";$("#sendbtn").disabled=true;

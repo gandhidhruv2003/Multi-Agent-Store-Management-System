@@ -13,6 +13,7 @@ class AgentName(str, Enum):
     INVENTORY = "inventory_management"
     PAYMENT = "payment"
     POST_DELIVERY = "post_delivery"
+    OCR = "ocr"
 
 class Intent(str, Enum):
     ADD = "add_items"

@@ -20,12 +20,14 @@ MODEL_ORDER = os.getenv("MODEL_ORDER").strip()
 MODEL_INVENTORY = os.getenv("MODEL_INVENTORY").strip()
 MODEL_PAYMENT = os.getenv("MODEL_PAYMENT").strip()
 MODEL_POST_DELIVERY = os.getenv("MODEL_POST_DELIVERY").strip()
+MODEL_OCR = os.getenv("MODEL_OCR", "meta-llama/llama-4-scout-17b-16e-instruct").strip()
 AGENT_MODELS = {
     "supervisor": MODEL_SUPERVISOR,
     "order_placement": MODEL_ORDER,
     "inventory_management": MODEL_INVENTORY,
     "payment": MODEL_PAYMENT,
     "post_delivery": MODEL_POST_DELIVERY,
+    "ocr": MODEL_OCR,
 }
 LANGSMITH_TRACING = os.getenv("LANGSMITH_TRACING").strip().lower() in {"1", "true", "yes", "on"}
 LANGSMITH_API_KEY = (os.getenv("LANGSMITH_API_KEY") or "").strip()
@@ -56,4 +58,3 @@ LOG_MAX_MB = float(os.getenv("LOG_MAX_MB"))
 LOG_BACKUPS = int(os.getenv("LOG_BACKUPS"))
 LOG_CONSOLE = os.getenv("LOG_CONSOLE").strip().lower() in {"1", "true", "yes", "on"}
 GUEST_LOGIN = bool(os.getenv("GUEST_LOGIN"))
-CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]

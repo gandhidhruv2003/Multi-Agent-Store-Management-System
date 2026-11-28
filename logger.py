@@ -17,13 +17,12 @@ from config import ADMIN_API_KEY, DB_ECHO, GROQ_API_KEY, JWT_SECRET, LANGSMITH_A
 _dir = Path(LOG_DIR)
 LOG_PATH = _dir if _dir.is_absolute() else Path(__file__).resolve().parent / _dir
 LOG_NAME = "multi-agent-store-management.log"
-IST = timezone(timedelta(hours=5, minutes=30))           # folders and timestamps use India time. change this one line to switch
+IST = timezone(timedelta(hours=5, minutes=30))
 
 def _today() -> str:
     return datetime.now(IST).strftime("%Y-%m-%d")
 
 def log_file(day: str | None = None) -> Path:
-    """<LOG_DIR>/<YYYY-MM-DD>/multi-agent-store-management.log"""
     return LOG_PATH / (day or _today()) / LOG_NAME
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
@@ -61,13 +60,11 @@ class _RequestIdFilter(logging.Filter):
         return True
 
 def build_handler(path: Path, max_bytes: int, backups: int, level: int = logging.NOTSET) -> logging.Handler:
-    """rotating file handler that several processes (uvicorn workers) can share"""
     h = ConcurrentRotatingFileHandler(str(path), maxBytes=max_bytes, backupCount=backups, encoding="utf-8")
     h.setLevel(level)
     return h
 
 class DailyFolderHandler(logging.Handler):
-    """writes to <LOG_DIR>/<date>/multi-agent-store-management.log and moves to the next date folder at midnight by itself"""
     def __init__(self, max_bytes: int, backups: int, level: int = logging.NOTSET):
         super().__init__(level)
         self.max_bytes, self.backups = max_bytes, backups

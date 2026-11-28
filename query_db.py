@@ -1,21 +1,10 @@
-"""Run SQL on the same database the app uses (DATABASE_URL from config.py).
-  python query_db.py                              interactive
-  python query_db.py "select * from products"     one query
-  python query_db.py --write "update products set stock=5 where sku='TEA-RED-250'"
-  python query_db.py --limit 200 "select * from vendor_products"
-Dot commands (interactive or one-shot):  .tables   .schema   .schema products   .quit
-Default is READ-ONLY: every query is rolled back. Use --write to save changes.
-Works on postgres and sqlite."""
 import argparse
 import asyncio
-
 from sqlalchemy import inspect, text
-
 import config
 from models import DB_URL, engine, mask_url
 
 CELL_MAX = 40
-
 
 def show(cols, rows, limit):
     shown = rows[:limit]
@@ -28,7 +17,6 @@ def show(cols, rows, limit):
         print(" | ".join(v.ljust(w) for v, w in zip(r, widths)))
     extra = f" (showing {limit}, use --limit)" if len(rows) > limit else ""
     print(f"{len(rows)} row(s){extra}")
-
 
 async def dot_command(cmd):
     parts = cmd.split()
@@ -49,7 +37,6 @@ async def dot_command(cmd):
         else:
             print("unknown. try .tables  .schema [table]  .quit")
 
-
 async def run_sql(sql, write, limit):
     async with engine.connect() as conn:
         try:
@@ -69,7 +56,6 @@ async def run_sql(sql, write, limit):
             await conn.rollback()
             print(f"ERROR: {type(e).__name__}: {str(e)[:300]}")
 
-
 async def handle(line, write, limit):
     line = line.strip().rstrip(";")
     if not line:
@@ -81,7 +67,6 @@ async def handle(line, write, limit):
     else:
         await run_sql(line, write, limit)
     return True
-
 
 async def main():
     ap = argparse.ArgumentParser()
@@ -104,7 +89,6 @@ async def main():
                     break
     finally:
         await engine.dispose()
-
 
 if __name__ == "__main__":
     asyncio.run(main())
